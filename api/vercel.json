@@ -1,0 +1,33 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/extract/start.ts": {
+      "maxDuration": 60,
+      "memory": 1024
+    },
+    "api/extract/chunk.ts": {
+      "maxDuration": 60,
+      "memory": 1024
+    },
+    "api/extract/finalize.ts": {
+      "maxDuration": 60,
+      "memory": 1024
+    },
+    "api/parse-pdf.ts": {
+      "maxDuration": 60,
+      "memory": 1024
+    },
+    "api/doubt-solve.ts": {
+      "maxDuration": 30,
+      "memory": 512
+    },
+    "api/questions/search.ts": {
+      "maxDuration": 15,
+      "memory": 512
+    },
+    "api/analytics/attempt.ts": {
+      "maxDuration": 15,
+      "memory": 512
+    }
+  }
+}

@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">MahaGyani</string>
+    <string name="brand_publisher">Lumopus</string>
+    <string name="notification_channel_squad">Squad Jagao Nudges</string>
+    <string name="notification_channel_alerts">Exam Broadcast Alerts</string>
+    <string name="notification_channel_streak">Daily Study Streaks</string>
+</resources>

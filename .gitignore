@@ -1,0 +1,36 @@
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+!android/debug.keystore
+local.properties
+google-services-prod.json
+
+# Node / Vercel
+node_modules/
+api/dist/
+admin/dist/
+admin/tsconfig.tsbuildinfo
+api/.vercel/
+.vercel/
+npm-debug.log*
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+android/*.iml
+android/captures/
+android/.cxx/
+*.apk
+*.aab
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Original demo archive
+mahamarathon.zip

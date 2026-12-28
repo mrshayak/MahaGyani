@@ -1,0 +1,531 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.get('admin', false) == true;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // --- Schema Validators ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             isValidString(data.displayName, 1, 60) &&
+             isValidString(data.board, 1, 40) &&
+             isValidString(data.classLevel, 1, 40) &&
+             data.medium in ['en', 'hi', 'both'] &&
+             data.preferredLang in ['en', 'hi'] &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+             data.testsCompleted is int && data.testsCompleted >= 0 && data.testsCompleted <= 100000 &&
+             data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 100000000 &&
+             (!('squadId' in data) || (data.squadId is string && data.squadId.size() <= 128)) &&
+             (!('badges' in data) || (data.badges is list && data.badges.size() <= 30 && (data.badges.size() == 0 || data.badges[0] is string))) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBookmark(data) {
+      return isValidString(data.testId, 1, 128) &&
+             isValidString(data.testTitle, 1, 180) &&
+             isValidString(data.questionId, 1, 128) &&
+             isValidString(data.questionText, 1, 2000) &&
+             data.kind in ['mistake', 'bookmark'] &&
+             isValidString(data.subject, 1, 60) &&
+             (!('correctOption' in data) || (data.correctOption is string && data.correctOption.size() <= 10)) &&
+             (!('modelAnswer' in data) || (data.modelAnswer is string && data.modelAnswer.size() <= 4000)) &&
+             data.repeatCount is int && data.repeatCount >= 1 && data.repeatCount <= 999 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidInboxAlert(data) {
+      return data.kind in ['jagao', 'broadcast', 'squad', 'badge'] &&
+             isValidString(data.title, 1, 100) &&
+             isValidString(data.body, 1, 300) &&
+             (!('fromName' in data) || (data.fromName is string && data.fromName.size() <= 60)) &&
+             (!('squadId' in data) || (data.squadId is string && data.squadId.size() <= 128)) &&
+             data.read is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidDeviceToken(data) {
+      return data.keys().hasAll(['fcmToken', 'platform', 'updatedAt']) &&
+             data.keys().hasOnly(['fcmToken', 'platform', 'updatedAt']) &&
+             isValidString(data.fcmToken, 10, 500) &&
+             data.platform in ['android'] &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCachedTest(data) {
+      return isValidString(data.creatorId, 1, 128) &&
+             isValidString(data.creatorName, 1, 60) &&
+             (!('youtubeVideoId' in data) || (data.youtubeVideoId is string && data.youtubeVideoId.size() <= 64)) &&
+             data.sourceUrls is list && data.sourceUrls.size() <= 15 &&
+             (data.sourceUrls.size() == 0 || data.sourceUrls[0] is string) &&
+             isValidString(data.title, 2, 180) &&
+             isValidString(data.board, 1, 40) &&
+             isValidString(data.classLevel, 1, 40) &&
+             isValidString(data.subject, 1, 60) &&
+             data.medium in ['en', 'hi', 'both'] &&
+             data.rawCount is int && data.rawCount >= 0 && data.rawCount <= 100000 &&
+             data.uniqueCount is int && data.uniqueCount >= 0 && data.uniqueCount <= 100000 &&
+             data.duplicatesMergedCount is int && data.duplicatesMergedCount >= 0 && data.duplicatesMergedCount <= 100000 &&
+             data.objCount is int && data.objCount >= 0 && data.objCount <= 100000 &&
+             data.subjCount is int && data.subjCount >= 0 && data.subjCount <= 100000 &&
+             data.published is bool &&
+             data.verified is bool &&
+             data.pinned is bool &&
+             data.playsCount is int && data.playsCount >= 0 && data.playsCount <= 100000000 &&
+             (!('examPattern' in data) || isValidString(data.examPattern, 1, 40)) &&
+             (!('negativeMarking' in data) || (data.negativeMarking is number && data.negativeMarking >= 0 && data.negativeMarking <= 5)) &&
+             (!('positiveMarks' in data) || (data.positiveMarks is number && data.positiveMarks >= 0.5 && data.positiveMarks <= 10)) &&
+             (!('durationMinutes' in data) || (data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 600)) &&
+             (!('chapter' in data) || (data.chapter is string && data.chapter.size() <= 120)) &&
+             (!('examYear' in data) || (data.examYear is int && data.examYear >= 1990 && data.examYear <= 2100)) &&
+             (!('sourceType' in data) || (data.sourceType in ['youtube', 'pdf', 'text', 'topic'])) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidQuestionChunk(data) {
+      return isValidString(data.creatorId, 1, 128) &&
+             data.published is bool &&
+             data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 500 &&
+             data.questions is list && data.questions.size() <= 60 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTestAttempt(data) {
+      return isValidString(data.userId, 1, 128) &&
+             isValidString(data.userName, 1, 60) &&
+             isValidString(data.testId, 1, 128) &&
+             isValidString(data.testTitle, 1, 180) &&
+             isValidString(data.board, 1, 40) &&
+             (!('squadId' in data) || (data.squadId is string && data.squadId.size() <= 128)) &&
+             data.attemptNumber is int && data.attemptNumber >= 1 && data.attemptNumber <= 10000 &&
+             data.answers is map &&
+             data.score is int && data.score >= 0 && data.score <= 100000 &&
+             data.maxScore is int && data.maxScore >= 0 && data.maxScore <= 100000 &&
+             data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100 &&
+             data.timeSeconds is int && data.timeSeconds >= 0 && data.timeSeconds <= 86400 &&
+             data.wrongQuestionIds is list && data.wrongQuestionIds.size() <= 2000 &&
+             (data.wrongQuestionIds.size() == 0 || data.wrongQuestionIds[0] is string) &&
+             (!('examPattern' in data) || isValidString(data.examPattern, 1, 40)) &&
+             (!('negativeMarks' in data) || (data.negativeMarks is number && data.negativeMarks >= 0 && data.negativeMarks <= 10000)) &&
+             (!('correctCount' in data) || (data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 10000)) &&
+             (!('wrongCount' in data) || (data.wrongCount is int && data.wrongCount >= 0 && data.wrongCount <= 10000)) &&
+             (!('skippedCount' in data) || (data.skippedCount is int && data.skippedCount >= 0 && data.skippedCount <= 10000)) &&
+             (!('netScore' in data) || (data.netScore is number && data.netScore >= -10000 && data.netScore <= 100000)) &&
+             (!('markedForReviewIds' in data) || (data.markedForReviewIds is list && data.markedForReviewIds.size() <= 2000 && (data.markedForReviewIds.size() == 0 || data.markedForReviewIds[0] is string))) &&
+             isValidString(data.weekKey, 4, 20) &&
+             isValidTimestamp(data.submittedAt);
+    }
+
+    function isValidSquad(data) {
+      return isValidString(data.name, 2, 60) &&
+             data.inviteCode is string && data.inviteCode.matches('^[A-Z0-9]{6}$') &&
+             data.maxMembers in [4, 5] &&
+             isValidString(data.board, 1, 40) &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+             isValidString(data.createdBy, 1, 128) &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= data.maxMembers &&
+             data.memberUids[0] is string &&
+             data.avgFirstAttemptScore is number && data.avgFirstAttemptScore >= 0 && data.avgFirstAttemptScore <= 100 &&
+             data.completionRatio is number && data.completionRatio >= 0 && data.completionRatio <= 1 &&
+             data.weeklyPoints is number && data.weeklyPoints >= 0 && data.weeklyPoints <= 100000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSquadCode(data) {
+      return isValidString(data.squadId, 1, 128) &&
+             isValidString(data.squadName, 2, 60) &&
+             isValidString(data.board, 1, 40) &&
+             data.maxMembers in [4, 5] &&
+             isValidString(data.createdBy, 1, 128) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSquadMember(data) {
+      return isValidString(data.userId, 1, 128) &&
+             isValidString(data.displayName, 1, 60) &&
+             data.role in ['leader', 'member'] &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 5 &&
+             data.memberUids[0] is string &&
+             data.firstAttemptScore is number && data.firstAttemptScore >= 0 && data.firstAttemptScore <= 100 &&
+             data.completedTestsCount is int && data.completedTestsCount >= 0 && data.completedTestsCount <= 10000 &&
+             isValidTimestamp(data.joinedAt);
+    }
+
+    function isValidSquadNudge(data) {
+      return isValidString(data.fromUserId, 1, 128) &&
+             isValidString(data.fromUserName, 1, 60) &&
+             isValidString(data.toUserId, 1, 128) &&
+             isValidString(data.message, 1, 160) &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 5 &&
+             data.memberUids[0] is string &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.entryType in ['squad', 'topper', 'creator'] &&
+             isValidString(data.entityId, 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             isValidString(data.displayName, 1, 60) &&
+             isValidString(data.board, 1, 40) &&
+             isValidString(data.weekKey, 4, 20) &&
+             data.points is number && data.points >= 0 && data.points <= 10000000 &&
+             data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100 &&
+             data.avgTimeSeconds is int && data.avgTimeSeconds >= 0 && data.avgTimeSeconds <= 86400 &&
+             data.completionRatio is number && data.completionRatio >= 0 && data.completionRatio <= 1 &&
+             data.publishedTests is int && data.publishedTests >= 0 && data.publishedTests <= 100000 &&
+             data.totalPlays is int && data.totalPlays >= 0 && data.totalPlays <= 100000000 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBroadcastAlert(data) {
+      return isValidString(data.title, 2, 100) &&
+             isValidString(data.body, 2, 300) &&
+             isValidString(data.boardFilter, 1, 40) &&
+             isValidString(data.createdBy, 1, 128) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- 1. Users (Private Owner Profile) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'board', 'classLevel', 'medium', 'preferredLang', 'streakDays', 'testsCompleted', 'totalXp', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'board', 'classLevel', 'medium', 'preferredLang', 'streakDays', 'testsCompleted', 'totalXp', 'squadId', 'badges', 'photoUrl', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       isOwner(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'board', 'classLevel', 'medium', 'preferredLang', 'streakDays', 'testsCompleted', 'totalXp', 'squadId', 'badges', 'photoUrl', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Revision Bank (Mistakes & Bookmarks)
+      match /bookmarks/{bookmarkId} {
+        allow get, delete: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(bookmarkId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['testId', 'testTitle', 'questionId', 'questionText', 'kind', 'subject', 'repeatCount', 'createdAt']) &&
+                         incoming().keys().hasOnly(['testId', 'testTitle', 'questionId', 'questionText', 'kind', 'subject', 'correctOption', 'modelAnswer', 'repeatCount', 'createdAt']) &&
+                         isValidBookmark(incoming());
+
+        allow update: if isValidId(userId) && isValidId(bookmarkId) &&
+                         isValidBookmark(incoming()) &&
+                         isOwner(userId) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'repeatCount', 'correctOption', 'modelAnswer']);
+      }
+
+      // Personal Inbox (Jagao Nudges & Alerts)
+      match /inbox/{alertId} {
+        allow get, delete: if isValidId(userId) && isValidId(alertId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(alertId) &&
+                         isSignedIn() &&
+                         incoming().keys().hasAll(['kind', 'title', 'body', 'read', 'createdAt']) &&
+                         incoming().keys().hasOnly(['kind', 'title', 'body', 'fromName', 'squadId', 'read', 'createdAt']) &&
+                         isValidInboxAlert(incoming()) &&
+                         (
+                           isOwner(userId) ||
+                           isAdmin() ||
+                           (
+                             incoming().kind == 'jagao' &&
+                             'squadId' in incoming() &&
+                             request.auth.uid in get(/databases/$(database)/documents/squads/$(incoming().squadId)).data.memberUids &&
+                             userId in get(/databases/$(database)/documents/squads/$(incoming().squadId)).data.memberUids
+                           )
+                         );
+
+        allow update: if isValidId(userId) && isValidId(alertId) &&
+                         isValidInboxAlert(incoming()) &&
+                         isOwner(userId) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      }
+
+      // FCM Push Device Tokens (Strictly Owner-Only)
+      match /devices/{deviceId} {
+        allow read, delete: if isOwner(userId) && isValidId(deviceId);
+        allow create, update: if isOwner(userId) && isValidId(deviceId) && isValidDeviceToken(incoming());
+      }
+    }
+
+    // --- 2. Cached Tests & Question Chunks ---
+    match /cached_tests/{testId} {
+      allow get: if isValidId(testId) && isSignedIn() &&
+                    (existing().published == true || existing().creatorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.published == true || resource.data.creatorId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(testId) &&
+                       isSignedIn() &&
+                       incoming().creatorId == request.auth.uid &&
+                       incoming().verified == false &&
+                       incoming().pinned == false &&
+                       incoming().playsCount == 0 &&
+                       incoming().keys().hasAll(['creatorId', 'creatorName', 'sourceUrls', 'title', 'board', 'classLevel', 'subject', 'medium', 'rawCount', 'uniqueCount', 'duplicatesMergedCount', 'objCount', 'subjCount', 'published', 'verified', 'pinned', 'playsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['creatorId', 'creatorName', 'youtubeVideoId', 'sourceUrls', 'title', 'board', 'classLevel', 'subject', 'medium', 'rawCount', 'uniqueCount', 'duplicatesMergedCount', 'objCount', 'subjCount', 'published', 'verified', 'pinned', 'playsCount', 'examPattern', 'negativeMarking', 'positiveMarks', 'durationMinutes', 'chapter', 'examYear', 'sourceType', 'createdAt', 'updatedAt']) &&
+                       isValidCachedTest(incoming());
+
+      allow update: if isValidId(testId) &&
+                       isValidCachedTest(incoming()) &&
+                       isSignedIn() &&
+                       incoming().creatorId == existing().creatorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           existing().creatorId == request.auth.uid &&
+                           incoming().verified == existing().verified &&
+                           incoming().pinned == existing().pinned &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'board', 'classLevel', 'subject', 'medium', 'sourceUrls', 'rawCount', 'uniqueCount', 'duplicatesMergedCount', 'objCount', 'subjCount', 'published', 'examPattern', 'negativeMarking', 'positiveMarks', 'durationMinutes', 'chapter', 'examYear', 'sourceType', 'updatedAt'])
+                         ) ||
+                         (
+                           existing().published == true &&
+                           incoming().playsCount == existing().playsCount + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['playsCount', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isValidId(testId) && isSignedIn() &&
+                       (existing().creatorId == request.auth.uid || isAdmin());
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(testId) && isValidId(chunkId) && isSignedIn() &&
+                      (existing().published == true || existing().creatorId == request.auth.uid || isAdmin());
+        allow list: if isValidId(testId) && isSignedIn() &&
+                       (resource.data.published == true || resource.data.creatorId == request.auth.uid || isAdmin());
+
+        allow create: if isValidId(testId) && isValidId(chunkId) &&
+                         isSignedIn() &&
+                         incoming().creatorId == request.auth.uid &&
+                         incoming().keys().hasAll(['creatorId', 'published', 'chunkIndex', 'questions', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['creatorId', 'published', 'chunkIndex', 'questions', 'updatedAt']) &&
+                         isValidQuestionChunk(incoming());
+
+        allow update: if isValidId(testId) && isValidId(chunkId) &&
+                         isValidQuestionChunk(incoming()) &&
+                         isSignedIn() &&
+                         (existing().creatorId == request.auth.uid || isAdmin()) &&
+                         incoming().creatorId == existing().creatorId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['published', 'questions', 'updatedAt']);
+
+        allow delete: if isValidId(testId) && isValidId(chunkId) && isSignedIn() &&
+                         (existing().creatorId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // --- 3. Test Attempts ---
+    match /test_attempts/{attemptId} {
+      allow get: if isValidId(attemptId) && isSignedIn() &&
+                    (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(attemptId) &&
+                       isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'userName', 'testId', 'testTitle', 'board', 'attemptNumber', 'answers', 'score', 'maxScore', 'accuracy', 'timeSeconds', 'wrongQuestionIds', 'weekKey', 'submittedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'userName', 'testId', 'testTitle', 'board', 'squadId', 'attemptNumber', 'answers', 'score', 'maxScore', 'accuracy', 'timeSeconds', 'wrongQuestionIds', 'examPattern', 'negativeMarks', 'correctCount', 'wrongCount', 'skippedCount', 'netScore', 'markedForReviewIds', 'weekKey', 'submittedAt']) &&
+                       isValidTestAttempt(incoming());
+
+      allow update, delete: if false; // Attempts are immutable historical records
+    }
+
+    // --- 4. Squads & Invite Codes ---
+    match /squad_codes/{inviteCode} {
+      allow get: if isSignedIn() && inviteCode.matches('^[A-Z0-9]{6}$');
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       inviteCode.matches('^[A-Z0-9]{6}$') &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll(['squadId', 'squadName', 'board', 'maxMembers', 'createdBy', 'createdAt']) &&
+                       incoming().keys().hasOnly(['squadId', 'squadName', 'board', 'maxMembers', 'createdBy', 'createdAt']) &&
+                       isValidSquadCode(incoming());
+
+      allow delete: if isSignedIn() && (existing().createdBy == request.auth.uid || isAdmin());
+    }
+
+    match /squads/{squadId} {
+      allow get: if isValidId(squadId) && isSignedIn();
+      allow list: if isSignedIn() &&
+                     (request.auth.uid in resource.data.memberUids || isAdmin());
+
+      allow create: if isValidId(squadId) &&
+                       isSignedIn() &&
+                       incoming().createdBy == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().keys().hasAll(['name', 'inviteCode', 'maxMembers', 'board', 'streakDays', 'createdBy', 'memberUids', 'avgFirstAttemptScore', 'completionRatio', 'weeklyPoints', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'inviteCode', 'maxMembers', 'board', 'streakDays', 'createdBy', 'memberUids', 'avgFirstAttemptScore', 'completionRatio', 'weeklyPoints', 'createdAt', 'updatedAt']) &&
+                       isValidSquad(incoming());
+
+      allow update: if isValidId(squadId) &&
+                       isValidSquad(incoming()) &&
+                       isSignedIn() &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().inviteCode == existing().inviteCode &&
+                       incoming().maxMembers == existing().maxMembers &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         // Join squad action
+                         (
+                           !(request.auth.uid in existing().memberUids) &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           incoming().memberUids.size() <= existing().maxMembers &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+                         ) ||
+                         // Member updates score/streak/completion stats
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['streakDays', 'avgFirstAttemptScore', 'completionRatio', 'weeklyPoints', 'updatedAt'])
+                         ) ||
+                         // Leader updates name/board
+                         (
+                           existing().createdBy == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'board', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isValidId(squadId) && isSignedIn() &&
+                       (existing().createdBy == request.auth.uid || isAdmin());
+
+      match /members/{memberId} {
+        allow get: if isValidId(squadId) && isValidId(memberId) && isSignedIn() &&
+                      (request.auth.uid in existing().memberUids || isAdmin());
+        allow list: if isValidId(squadId) && isSignedIn() &&
+                       (request.auth.uid in resource.data.memberUids || isAdmin());
+
+        allow create: if isValidId(squadId) && isValidId(memberId) &&
+                         isOwner(memberId) &&
+                         incoming().userId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll(['userId', 'displayName', 'role', 'memberUids', 'firstAttemptScore', 'completedTestsCount', 'joinedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'displayName', 'role', 'memberUids', 'firstAttemptScore', 'completedTestsCount', 'joinedAt']) &&
+                         isValidSquadMember(incoming());
+
+        allow update: if isValidId(squadId) && isValidId(memberId) &&
+                         isValidSquadMember(incoming()) &&
+                         isSignedIn() &&
+                         incoming().userId == existing().userId &&
+                         incoming().joinedAt == existing().joinedAt &&
+                         (
+                           (isOwner(memberId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'firstAttemptScore', 'completedTestsCount', 'memberUids'])) ||
+                           (request.auth.uid in existing().memberUids && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids']))
+                         );
+
+        allow delete: if isValidId(squadId) && isValidId(memberId) && isSignedIn() &&
+                         (isOwner(memberId) || isAdmin());
+      }
+
+      match /nudges/{nudgeId} {
+        allow get: if isValidId(squadId) && isValidId(nudgeId) && isSignedIn() &&
+                      (request.auth.uid in existing().memberUids || isAdmin());
+        allow list: if isValidId(squadId) && isSignedIn() &&
+                       (request.auth.uid in resource.data.memberUids || isAdmin());
+
+        allow create: if isValidId(squadId) && isValidId(nudgeId) &&
+                         isSignedIn() &&
+                         incoming().fromUserId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll(['fromUserId', 'fromUserName', 'toUserId', 'message', 'memberUids', 'createdAt']) &&
+                         incoming().keys().hasOnly(['fromUserId', 'fromUserName', 'toUserId', 'message', 'memberUids', 'createdAt']) &&
+                         isValidSquadNudge(incoming());
+
+        allow update, delete: if false;
+      }
+    }
+
+    // --- 5. Weekly Leaderboard (Non-PII Public Rankings) ---
+    match /leaderboard_entries/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.weekKey is string && resource.data.entryType in ['squad', 'topper', 'creator'];
+
+      allow create: if isValidId(entryId) &&
+                       isSignedIn() &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll(['entryType', 'entityId', 'ownerId', 'displayName', 'board', 'weekKey', 'points', 'accuracy', 'avgTimeSeconds', 'completionRatio', 'publishedTests', 'totalPlays', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['entryType', 'entityId', 'ownerId', 'displayName', 'board', 'weekKey', 'points', 'accuracy', 'avgTimeSeconds', 'completionRatio', 'publishedTests', 'totalPlays', 'updatedAt']) &&
+                       isValidLeaderboardEntry(incoming());
+
+      allow update: if isValidId(entryId) &&
+                       isValidLeaderboardEntry(incoming()) &&
+                       isSignedIn() &&
+                       (existing().ownerId == request.auth.uid || isAdmin()) &&
+                       incoming().entityId == existing().entityId &&
+                       incoming().entryType == existing().entryType &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'board', 'weekKey', 'points', 'accuracy', 'avgTimeSeconds', 'completionRatio', 'publishedTests', 'totalPlays', 'updatedAt']);
+
+      allow delete: if isValidId(entryId) && isAdmin();
+    }
+
+    // --- 6. Exam Broadcast Alerts ---
+    match /broadcast_alerts/{alertId} {
+      allow get: if isValidId(alertId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.boardFilter is string;
+
+      allow create: if isValidId(alertId) &&
+                       isAdmin() &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll(['title', 'body', 'boardFilter', 'createdBy', 'createdAt']) &&
+                       incoming().keys().hasOnly(['title', 'body', 'boardFilter', 'createdBy', 'createdAt']) &&
+                       isValidBroadcastAlert(incoming());
+
+      allow update, delete: if isValidId(alertId) && isAdmin();
+    }
+  }
+}

@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">महाज्ञानी</string>
+    <string name="brand_publisher">Lumopus</string>
+    <string name="notification_channel_squad">स्क्वाड जगाओ नोटिफिकेशन</string>
+    <string name="notification_channel_alerts">परीक्षा ब्रॉडकास्ट अलर्ट</string>
+    <string name="notification_channel_streak">दैनिक स्ट्रीक रिमाइंडर</string>
+</resources>
