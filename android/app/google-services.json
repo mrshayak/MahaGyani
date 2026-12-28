@@ -9,6 +9,35 @@
       "client_info": {
         "mobilesdk_app_id": "1:430058098335:android:e1419ad2f397dc39fddcaa",
         "android_client_info": {
+          "package_name": "com.lumopus.mahagyani"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "430058098335-qodq3r8gtitnpmm5ng2rblrp45jbur4u.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBmLBAT3lQNi-XY_Lk8OCTO_tKKs1EmGQ8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "430058098335-qodq3r8gtitnpmm5ng2rblrp45jbur4u.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:430058098335:android:e1419ad2f397dc39fddcaa",
+        "android_client_info": {
           "package_name": "com.aistudio.mahamarathon.qxkpvz"
         }
       },

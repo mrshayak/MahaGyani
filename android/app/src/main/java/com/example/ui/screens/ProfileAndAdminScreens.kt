@@ -76,8 +76,19 @@ import com.example.ui.components.CopyrightFooter
 import com.example.ui.components.LanguageTogglePill
 import com.example.ui.components.MicroPill
 import com.example.ui.components.RoyalGradientButton
+import com.example.ui.theme.CanvasBg
+import com.example.ui.theme.DangerRed
+import com.example.ui.theme.DangerTint
 import com.example.ui.theme.MahaTheme
+import com.example.ui.theme.RoyalBlue
+import com.example.ui.theme.SoftTint
+import com.example.ui.theme.SuccessGreen
+import com.example.ui.theme.SuccessTint
+import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.ThemeMode
+import com.example.ui.theme.WarningAmber
+import com.example.ui.theme.WarningText
+import com.example.ui.theme.WarningTint
 
 @Composable
 fun ProfileScreen(
