@@ -25,6 +25,8 @@ android/.idea/
 android/*.iml
 android/captures/
 android/.cxx/
+# Build outputs & APKs
+dist-apks/
 *.apk
 *.aab
 

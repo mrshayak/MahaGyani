@@ -1,6 +1,0 @@
-{
-  "name": "MahaMarathon",
-  "description": "Bilingual exam marathon prep app with AI question extraction, smart duplicate merging, OMR test arena, 5-member squads, and weekly leaderboards.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
