@@ -62,6 +62,7 @@ cp -r dist/* "$ROOT_DIR/admin-android/app/src/main/assets/www/"
 
 echo "==> [3/4] Building Admin Panel APK..."
 cd "$ROOT_DIR/admin-android"
+echo "sdk.dir=$ANDROID_HOME" > local.properties
 ensure_keystore "$ROOT_DIR/admin-android/debug.keystore"
 if [ ! -x ./gradlew ]; then
   if command -v gradle >/dev/null 2>&1; then
@@ -79,6 +80,7 @@ cp app/build/outputs/apk/debug/app-debug.apk "$OUT_DIR/MahaGyani-Admin.apk"
 
 echo "==> [4/4] Building Student App APK..."
 cd "$ROOT_DIR/android"
+echo "sdk.dir=$ANDROID_HOME" > local.properties
 ensure_keystore "$ROOT_DIR/android/debug.keystore"
 chmod +x ./gradlew
 ./gradlew assembleDebug --no-daemon

@@ -101,6 +101,7 @@ jobs:
             yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
             "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" || true
           fi
+          echo "sdk.dir=$SDK_DIR" > admin-android/local.properties
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -123,7 +124,7 @@ jobs:
 
       - name: Assemble Admin Debug APK
         working-directory: admin-android
-        run: gradle assembleDebug --stacktrace --no-daemon
+        run: gradle assembleDebug --stacktrace --no-daemon --warning-mode=all
 
       - name: Upload Admin Debug APK
         uses: actions/upload-artifact@v4
@@ -155,6 +156,7 @@ jobs:
             yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
             "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "platforms;android-37" || true
           fi
+          echo "sdk.dir=$SDK_DIR" > local.properties
 
       - uses: gradle/actions/setup-gradle@v4
 
