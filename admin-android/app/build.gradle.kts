@@ -19,7 +19,7 @@ android {
             isMinifyEnabled = false
         }
         debug {
-            applicationIdSuffix = ""
+            isDebuggable = true
         }
     }
 
@@ -31,5 +31,7 @@ android {
 
 dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.activity:activity:1.9.3")
+    implementation("androidx.core:core:1.15.0")
     implementation("androidx.webkit:webkit:1.12.1")
 }

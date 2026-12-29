@@ -93,20 +93,37 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Accept Android SDK licenses
+      - name: Accept Android SDK licenses & install API 35
         run: |
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "Using Android SDK at: $SDK_DIR"
           if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+            "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" || true
           fi
 
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
 
+      - name: Generate debug keystore if missing
+        working-directory: admin-android
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Assemble Admin Debug APK
         working-directory: admin-android
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug --stacktrace --no-daemon
 
       - name: Upload Admin Debug APK
         uses: actions/upload-artifact@v4
@@ -172,7 +189,14 @@ jobs:
           retention-days: 14
 
       - name: Run host unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: |
+          set +e
+          ./gradlew testDebugUnitTest --stacktrace
+          TEST_EXIT=$?
+          if [ $TEST_EXIT -ne 0 ]; then
+            cat app/build/test-results/testDebugUnitTest/*.xml || true
+          fi
+          exit $TEST_EXIT
 
   android-release-aab:
     name: Student App — Signed Release AAB
