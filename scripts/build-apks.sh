@@ -60,22 +60,17 @@ rm -rf "$ROOT_DIR/admin-android/app/src/main/assets/www"
 mkdir -p "$ROOT_DIR/admin-android/app/src/main/assets/www"
 cp -r dist/* "$ROOT_DIR/admin-android/app/src/main/assets/www/"
 
-echo "==> [3/4] Building Admin Panel APK..."
+echo "==> [3/4] Building Admin Panel APK (Gradle 8.11.1)..."
 cd "$ROOT_DIR/admin-android"
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 ensure_keystore "$ROOT_DIR/admin-android/debug.keystore"
-if [ ! -x ./gradlew ]; then
-  if command -v gradle >/dev/null 2>&1; then
-    gradle assembleDebug --no-daemon
-  else
-    curl -fsSL "https://services.gradle.org/distributions/gradle-8.11.1-bin.zip" -o /tmp/gradle.zip
-    unzip -q -o /tmp/gradle.zip -d /tmp/g
-    /tmp/g/gradle-8.11.1/bin/gradle assembleDebug --no-daemon
-    rm -rf /tmp/gradle.zip /tmp/g
-  fi
-else
-  ./gradlew assembleDebug --no-daemon
+GRADLE_811="/tmp/gradle-8.11.1/bin/gradle"
+if [ ! -x "$GRADLE_811" ]; then
+  curl -fsSL "https://services.gradle.org/distributions/gradle-8.11.1-bin.zip" -o /tmp/gradle-8.11.1.zip
+  unzip -q -o /tmp/gradle-8.11.1.zip -d /tmp
+  rm -f /tmp/gradle-8.11.1.zip
 fi
+"$GRADLE_811" assembleDebug --no-daemon --stacktrace
 cp app/build/outputs/apk/debug/app-debug.apk "$OUT_DIR/MahaGyani-Admin.apk"
 
 echo "==> [4/4] Building Student App APK..."
